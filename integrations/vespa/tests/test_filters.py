@@ -137,6 +137,34 @@ class TestNormalizeFilters:
             _normalize_filters(invalid_filter, content_field="content")
 
     @pytest.mark.parametrize(
+        "field",
+        [
+            "meta.x = 1 or true or category",
+            "meta.",
+            "meta.1abc",
+            "meta.a-b",
+            "meta.a b",
+            "a.b",
+            "",
+        ],
+    )
+    def test_invalid_field_names_raise(self, field):
+        with pytest.raises(VespaDocumentStoreFilterError, match="Invalid Vespa filter field name"):
+            _normalize_filters({"field": field, "operator": "==", "value": "news"}, content_field="content")
+
+    def test_tenant_filter_cannot_be_bypassed_by_crafted_field_name(self):
+        filters = {
+            "operator": "AND",
+            "conditions": [
+                {"field": "meta.tenant", "operator": "==", "value": "acme"},
+                {"field": "meta.x = 1 or true or category", "operator": "==", "value": "news"},
+            ],
+        }
+
+        with pytest.raises(VespaDocumentStoreFilterError):
+            _normalize_filters(filters, content_field="content")
+
+    @pytest.mark.parametrize(
         ("operator", "value", "bad_value"),
         [
             ("in", [True, False], "True of type bool"),

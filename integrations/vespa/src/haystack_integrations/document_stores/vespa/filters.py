@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime
 from typing import Any
 
@@ -49,12 +50,26 @@ def _validate_in_values(field: str, operator: str, value: list[Any]) -> None:
             raise VespaDocumentStoreFilterError(msg)
 
 
+_FIELD_NAME_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
 def _normalize_field_name(field: str, *, content_field: str) -> str:
     if field == "content":
-        return content_field
-    if field.startswith("meta."):
-        return field[5:]
-    return field
+        normalized = content_field
+    elif field.startswith("meta."):
+        normalized = field[5:]
+    else:
+        normalized = field
+
+    if not _FIELD_NAME_PATTERN.fullmatch(normalized):
+        msg = (
+            f"Invalid Vespa filter field name: {field!r}. "
+            "Field names must be valid Vespa identifiers "
+            "(letters, digits and underscores, not starting with a digit)."
+        )
+        raise VespaDocumentStoreFilterError(msg)
+
+    return normalized
 
 
 def _validate_ordered_filter_value(operator: str, value: Any) -> None:
